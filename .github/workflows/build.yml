@@ -3,6 +3,12 @@ name: Build ULTRON APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -12,7 +18,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -23,40 +29,47 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Configure Android SDK
+      - name: Check Android SDK
         run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           test -d "$SDK_ROOT/platforms/android-35"
+          echo "Android SDK found"
 
       - name: Extract Project
         run: unzip -q ULTRON_Android_Project.zip
 
-      - name: Fix JVM Target
+      - name: Fix Java Kotlin Compatibility
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           p = Path("ULTRON_Android_Project/app/build.gradle.kts")
           s = p.read_text()
 
-          s = s.replace(
-              "    defaultConfig {",
-              """    compileOptions {
+          if "compileOptions" not in s:
+              s = re.sub(
+                  r'android\s*\{',
+                  """android {
+              compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
               }
               kotlinOptions {
                   jvmTarget = "17"
               }
-              defaultConfig {"""
-          )
+          """,
+                  s,
+                  count=1
+              )
 
           p.write_text(s)
+          print(p.read_text())
           PY
-          
+
       - name: Build APK
         run: |
           cd ULTRON_Android_Project
@@ -67,4 +80,5 @@ jobs:
         with:
           name: ULTRON-APK
           path: ULTRON_Android_Project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           

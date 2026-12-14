@@ -23,10 +23,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Setup Android SDK
+      - name: Configure Android SDK
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          test -d "$SDK_ROOT/platforms/android-35"
 
       - name: Extract Project
         run: unzip -q ULTRON_Android_Project.zip
@@ -34,11 +37,11 @@ jobs:
       - name: Build APK
         run: |
           cd ULTRON_Android_Project
-          gradle assembleDebug
+          gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ULTRON-APK
           path: ULTRON_Android_Project/app/build/outputs/apk/debug/app-debug.apk
-        
+          
